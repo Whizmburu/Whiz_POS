@@ -18,7 +18,8 @@ exports.index = async (req, res) => {
 
         // Fetch Transactions
         const transactions = await Transaction.find({
-            timestamp: { $gte: start.toISOString(), $lte: end.toISOString() }
+            timestamp: { $gte: start.toISOString(), $lte: end.toISOString() },
+            status: { $ne: 'voided' }
         });
 
         // Fetch Expenses

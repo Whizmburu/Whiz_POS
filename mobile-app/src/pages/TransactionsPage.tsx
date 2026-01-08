@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useMobileStore } from '../store/mobileStore';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Search, Receipt, Calendar, CreditCard, ChevronLeft, ChevronRight, LayoutGrid, Layers, Printer, Share2 } from 'lucide-react';
+import { ArrowLeft, Search, Receipt, Calendar, CreditCard, ChevronLeft, ChevronRight, LayoutGrid, Layers, Printer, Share2, Save } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { api } from '../services/api';
 import { toPng } from 'html-to-image';
@@ -67,6 +67,27 @@ export default function TransactionsPage() {
              alert("Sharing not supported in this environment or failed.");
           }
       }
+  };
+
+  const handleSave = async (transaction: any) => {
+    if (!receiptRef.current) return;
+
+    try {
+      const dataUrl = await toPng(receiptRef.current, { quality: 0.95, backgroundColor: '#ffffff' });
+
+      const fileName = `receipt_${transaction.id}.png`;
+      await Filesystem.writeFile({
+        path: fileName,
+        data: dataUrl,
+        directory: Directory.Documents, // Save to documents for gallery visibility
+      });
+
+      alert('Receipt saved to gallery!');
+
+    } catch (error) {
+      console.error("Save failed", error);
+      alert("Failed to save receipt.");
+    }
   };
 
   // Deck Navigation
@@ -228,7 +249,7 @@ export default function TransactionsPage() {
                         </div>
                     </div>
 
-                    <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-2 gap-3">
+                    <div className="p-4 bg-slate-50 border-t border-slate-100 grid grid-cols-3 gap-3">
                         <button
                             onClick={() => handleReprint(currentCard)}
                             className="w-full py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors"
@@ -242,6 +263,13 @@ export default function TransactionsPage() {
                         >
                             <Share2 className="w-4 h-4" />
                             Share
+                        </button>
+                        <button
+                            onClick={() => handleSave(currentCard)}
+                            className="w-full py-3 bg-sky-500 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-sky-600 transition-colors"
+                        >
+                            <Save className="w-4 h-4" />
+                            Save
                         </button>
                     </div>
                     <div className="bg-slate-50 pb-2 text-center text-[10px] text-slate-400">

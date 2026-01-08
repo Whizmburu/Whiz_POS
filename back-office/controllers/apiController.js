@@ -344,6 +344,13 @@ async function processOperation(op) {
                     { upsert: true }
                 );
                 break;
+
+            case 'reverse-transaction':
+                const transactionId = op.data.id;
+                if (transactionId) {
+                    await Transaction.updateOne({ transactionId: transactionId }, { $set: { status: 'voided' } });
+                }
+                break;
         }
     } catch (e) {
         console.error(`Failed to process op ${op.type}:`, e);
