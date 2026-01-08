@@ -27,7 +27,7 @@ export default function ReportsPage() {
 
     return transactions.filter(t => {
       const tDate = new Date(t.timestamp);
-      return tDate >= start && tDate <= end;
+      return tDate >= start && tDate <= end && t.status !== 'voided';
     });
   }, [dateRange, transactions]);
 
@@ -94,13 +94,16 @@ export default function ReportsPage() {
     const productSales: { [key: string]: { quantity: number; revenue: number } } = {};
     
     filteredTransactions.forEach(transaction => {
+        if (!transaction.items) return;
       transaction.items.forEach(item => {
-        const key = item.product.name;
+        const key = item.product?.name || item.name; // Use optional chaining and fallback
+        if (!key) return; // Skip if no name found
+
         if (!productSales[key]) {
           productSales[key] = { quantity: 0, revenue: 0 };
         }
         productSales[key].quantity += item.quantity;
-        productSales[key].revenue += item.product.price * item.quantity;
+        productSales[key].revenue += (item.product?.price || item.price) * item.quantity; // Also use fallback here
       });
     });
 

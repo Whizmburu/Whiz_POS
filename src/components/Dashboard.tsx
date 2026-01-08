@@ -57,7 +57,7 @@ export default function Dashboard() {
     const { start, end } = getDateFilter();
     return transactions.filter(t => {
       const transactionDate = new Date(t.timestamp);
-      return transactionDate >= start && transactionDate <= end;
+      return transactionDate >= start && transactionDate <= end && t.status !== 'voided';
     });
   };
 
@@ -94,11 +94,11 @@ export default function Dashboard() {
     });
 
     const totalRevenue = filteredTransactions.reduce((sum, t) => 
-      sum + (t.total || t.items.reduce((itemSum, item) => itemSum + (item.product.price * item.quantity), 0)), 0
+      sum + (t.total || t.items.reduce((itemSum, item) => itemSum + ((item.product?.price || item.price) * item.quantity), 0)), 0
     );
     
     const previousRevenue = previousFilteredTransactions.reduce((sum, t) => 
-      sum + (t.total || t.items.reduce((itemSum, item) => itemSum + (item.product.price * item.quantity), 0)), 0
+      sum + (t.total || t.items.reduce((itemSum, item) => itemSum + ((item.product?.price || item.price) * item.quantity), 0)), 0
     );
 
     const totalOrders = filteredTransactions.length;
@@ -174,15 +174,19 @@ export default function Dashboard() {
     const productSales = new Map<string, { quantity: number; revenue: number; name: string }>();
 
     filteredTransactions.forEach(transaction => {
+        if (!transaction.items) return;
       transaction.items.forEach(item => {
-        const existing = productSales.get(item.product.id) || { 
-          quantity: 0, 
-          revenue: 0, 
-          name: item.product.name 
+        const productId = item.product?.id || item.id;
+        if (!productId) return;
+
+        const existing = productSales.get(productId) || {
+          quantity: 0,
+          revenue: 0,
+          name: item.product?.name || item.name,
         };
-        productSales.set(item.product.id, {
+        productSales.set(productId, {
           quantity: existing.quantity + item.quantity,
-          revenue: existing.revenue + (item.product.price * item.quantity),
+          revenue: existing.revenue + ((item.product?.price || item.price) * item.quantity),
           name: existing.name
         });
       });

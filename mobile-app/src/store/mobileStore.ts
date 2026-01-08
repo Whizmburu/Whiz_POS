@@ -189,11 +189,16 @@ export const useMobileStore = create<MobileStore>()(
 
       setBusinessSetup: (setup) => set({ businessSetup: setup }),
 
-      setProducts: (products) => set({
-        products,
-        // Automatically derive categories from products
-        categories: [...new Set(products.map(p => p.category).filter(Boolean))]
-      }),
+      setProducts: (serverProducts) => {
+        const state = get();
+        const queuedIds = new Set(state.syncQueue.filter(op => op.type === 'add-product' || op.type === 'update-product').map(op => op.data.id));
+        const localPending = state.products.filter(p => queuedIds.has(p.id) && !serverProducts.some(sp => sp.id === p.id));
+        const products = [...localPending, ...serverProducts];
+        set({
+            products,
+            categories: [...new Set(products.map(p => p.category).filter(Boolean))]
+        });
+      },
       setCategories: (categories) => set({ categories }),
 
       setTransactions: (serverTransactions) => {

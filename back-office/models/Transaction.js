@@ -16,6 +16,11 @@ const TransactionSchema = new mongoose.Schema({
   date: { type: Date, default: Date.now },
 
   /**
+   * Status of the transaction.
+   */
+  status: { type: String, default: 'completed' }, // e.g., 'completed', 'voided'
+
+  /**
    * Name of the cashier who processed the transaction.
    */
   cashier: String,

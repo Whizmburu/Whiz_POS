@@ -702,73 +702,23 @@ export const usePosStore = create<PosState>()(
       },
 
       reverseTransaction: (transactionId) => {
-         set((state) => {
-             const transaction = state.transactions.find(t => t.id === transactionId);
-             if (!transaction) return {};
+        set((state) => {
+            const transaction = state.transactions.find(t => t.id === transactionId);
+            if (!transaction) return {};
 
-             // 1. Mark transaction as 'reversed' status, do NOT delete it, so we have a record.
-             // Or user said "reverse... incase invalid".
-             // If we delete, we lose record. If we reverse, we keep record but marked as reversed.
-             // Let's mark as reversed status and filter it out in calculations/reports where necessary?
-             // Actually, usually a reversal is a new negative transaction or just updating status.
-             // Given the previous requirement of "deleting receipts", user might want it GONE from sales but kept for audit?
-             // "ability to reverse a transaction in the old receipts incase an invalid or sale was incomplete or wrong items"
-             // Best practice: Update status to 'refunded'/'reversed' and restore stock.
+            // Mark the transaction as 'voided' locally
+            const updatedTransactions = state.transactions.map(t =>
+                t.id === transactionId ? { ...t, status: 'voided' } : t
+            );
 
-             const updatedTransactions = state.transactions.map(t =>
-                 t.id === transactionId ? { ...t, status: 'refunded' } : t
-             );
+            // Add the reversal to the sync queue
+            state.addToSyncQueue({ type: 'reverse-transaction', data: { id: transactionId } });
 
-             // 2. Restore Stock
-             const updatedProducts = state.products.map(p => {
-                 const item = transaction.items.find(i => i.product.id === p.id);
-                 if (item && typeof p.stock === 'number') {
-                     return { ...p, stock: p.stock + item.quantity };
-                 }
-                 return p;
-             });
+            // Save the updated transactions to local storage
+            saveDataToFile('transactions.json', updatedTransactions);
 
-             // 3. Handle Credit Reversal if applicable
-             let updatedCreditCustomers = state.creditCustomers;
-             if (transaction.paymentMethod === 'credit' && transaction.creditCustomer) {
-                 updatedCreditCustomers = state.creditCustomers.map(c => {
-                     if (c.name === transaction.creditCustomer) {
-                         return {
-                             ...c,
-                             totalCredit: Math.max(0, (c.totalCredit || 0) - transaction.total),
-                             balance: Math.max(0, (c.balance || 0) - transaction.total),
-                             // We don't remove the transaction ID, but the balance decreases.
-                             // The transaction itself is now 'refunded' so it shouldn't count towards debt?
-                             // But we just subtracted the total.
-                             lastUpdated: new Date().toISOString()
-                         };
-                     }
-                     return c;
-                 });
-             }
-
-             // Save changes
-             saveDataToFile('transactions.json', updatedTransactions);
-             saveDataToFile('products.json', updatedProducts);
-             saveDataToFile('credit-customers.json', updatedCreditCustomers);
-
-             // Sync
-             state.addToSyncQueue({ type: 'update-transaction', data: { id: transactionId, updates: { status: 'refunded' } } });
-             transaction.items.forEach(item => {
-                if (item.product && item.product.id) {
-                     const currentProduct = updatedProducts.find(p => p.id === item.product.id);
-                     if (currentProduct) {
-                         state.addToSyncQueue({ type: 'update-product', data: { id: item.product.id, updates: { stock: currentProduct.stock } } });
-                     }
-                }
-             });
-
-             return {
-                 transactions: updatedTransactions,
-                 products: updatedProducts,
-                 creditCustomers: updatedCreditCustomers
-             };
-         });
+            return { transactions: updatedTransactions };
+        });
       },
 
       saveTransaction: (transaction) => {
@@ -1338,14 +1288,17 @@ export const usePosStore = create<PosState>()(
         // Calculate Global Items Sold
         const globalItemSalesMap = new Map<string, { name: string; quantity: number; total: number }>();
         dayTransactions.forEach(t => {
+            if (!t.items) return;
             t.items.forEach(item => {
-                const name = item.product.name;
+                const name = item.product?.name || (item as any).name;
+                if (!name) return;
+
                 if (!globalItemSalesMap.has(name)) {
                     globalItemSalesMap.set(name, { name, quantity: 0, total: 0 });
                 }
                 const record = globalItemSalesMap.get(name)!;
                 record.quantity += item.quantity;
-                record.total += (item.quantity * item.product.price);
+                record.total += (item.quantity * (item.product?.price || (item as any).price));
             });
         });
         const itemSales = Array.from(globalItemSalesMap.values()).sort((a, b) => b.total - a.total);
@@ -1362,14 +1315,17 @@ export const usePosStore = create<PosState>()(
           // Items sold by this cashier
           const itemSalesMap = new Map<string, { name: string; quantity: number; total: number }>();
           transactions.forEach(t => {
+              if (!t.items) return;
               t.items.forEach(item => {
-                  const name = item.product.name;
+                  const name = item.product?.name || (item as any).name;
+                  if (!name) return;
+
                   if (!itemSalesMap.has(name)) {
                       itemSalesMap.set(name, { name, quantity: 0, total: 0 });
                   }
                   const record = itemSalesMap.get(name)!;
                   record.quantity += item.quantity;
-                  record.total += (item.quantity * item.product.price);
+                  record.total += (item.quantity * (item.product?.price || (item as any).price));
               });
           });
           const items = Array.from(itemSalesMap.values()).sort((a, b) => b.total - a.total);

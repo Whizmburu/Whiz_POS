@@ -4,3 +4,13 @@ dist/
 .DS_Store
 coverage/
 .vscode/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+vite_output.log
+dev_output.log
+app.log
+*.log
